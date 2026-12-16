@@ -10,6 +10,11 @@ using TomatoBiquga;
 public class Job
 {
     public BookInfo Book;
+    public int Naming, GroupBy;
+    public long LastCheck;
+    public bool SkipUpdates;
+    [ScriptIgnore]
+    public int NewCount;
     public int From = 1, To, Done, Total;
     public string Folder = "下载", FileName, Digest, State = "待开始";
     public string[] Target, Snapshot;
@@ -267,7 +272,7 @@ static partial class Store
     public static bool Export(Job j, bool repairing = false)
     {
         EnsureFolder(j.Folder);
-        var title = Http.SafeFileName(j.Book.Title);
+        var title = ExportTitle(j);
         if (title.Length > 90)
             title = title.Substring(0, 90);
         var stem = Path.Combine(j.Folder, title);
@@ -294,6 +299,7 @@ static partial class Store
             string previous = null;
             int prevNo = 0;
             j.Review = null;
+            using (var pack = OpenPack(dir))
             using (var w = new StreamWriter(tmp, false, new UTF8Encoding(true)))
             {
                 w.WriteLine(j.Book.Title + "\r\n作者：" + j.Book.Author);
@@ -301,7 +307,7 @@ static partial class Store
                 {
                     if (j.Stop)
                         throw new OperationCanceledException();
-                    var text = ReadChecked(j, dir, id, index);
+                    var text = ReadChecked(j, dir, id, index, pack);
                     if (text == null)
                     {
                         j.Done = j.Target.Length - j.Missing().Length;

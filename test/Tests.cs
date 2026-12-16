@@ -66,7 +66,7 @@ partial class Tests
     static void Execute(string[] args)
     {
         // Never execute destructive fixtures in the caller's working directory.
-        var root = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "runs", "v2.2.0", Guid.NewGuid().ToString("N"));
+        var root = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "runs", "v2.3.0", Guid.NewGuid().ToString("N"));
         if (Directory.Exists(root))
             throw new IOException("测试目录已存在");
         Directory.CreateDirectory(root);

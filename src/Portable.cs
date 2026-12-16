@@ -5,7 +5,7 @@ using System.Collections.Generic;
 using System.IO.Compression;
 using System.Web.Script.Serialization;
 
-static class Portable
+static partial class Portable
 {
     const string Core = @"fanqie-core\TomatoNovelDownloader.exe";
     public static bool HasCore
@@ -90,14 +90,26 @@ static class Portable
         var dir = Store.ChapterFolder(j);
         if (!Local(dir))
             throw new IOException("无法清理链接目录");
-        foreach (var id in j.Target)
-            File.Delete(Path.Combine(dir, Store.Hash(id) + ".txt"));
+        Store.UnpackForCleanup(j);
+        Store.Atomic(Path.Combine(dir, "cleanup.pending"), "1");
+        try
+        {
+            foreach (var id in j.Target)
+                File.Delete(Path.Combine(dir, Store.Hash(id) + ".txt"));
+        }
+        finally
+        {
+            Store.RecoverCleanup(j);
+        }
+
         j.Done = 0;
         j.State = "已清理缓存 · TXT 保留";
     }
 
-    public static void Backup(string destination, List<Job> jobs, int mode)
+    public static string Backup(string destination, List<Job> jobs, int mode)
     {
+        var skipped = new List<string>();
+        var hashes = new Dictionary<string, string>();
         var tmp = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
@@ -120,16 +132,19 @@ static class Portable
                         Action<string> add = path =>
                         {
                             var name = Relative(path);
-                            if (Path.IsPathRooted(name)) throw new IOException("请单独备份外部链接文件。");
+                            if (Path.IsPathRooted(name))
+                                throw new IOException("请单独备份外部链接文件。");
                             if (!seen.Add(name))
                                 return;
                             if (Path.GetFullPath(path).Equals(Path.GetFullPath(tmp), StringComparison.OrdinalIgnoreCase))
                                 return;
-                            zip.CreateEntryFromFile(path, name.Replace('\\', '/'), CompressionLevel.Fastest);
+                            AddChecked(zip, path, name.Replace('\\', '/'), hashes);
                         };
                         add("data/books.json");
                         foreach (var p in new[]
                         {
+                            "data/window.v1",
+                            "data/layout.v1",
                             "data/options.txt",
                             "data/books.json.bak"
                         })
@@ -145,7 +160,7 @@ static class Portable
                                 add(p);
                         if (mode == 2)
                         {
-                            zip.CreateEntryFromFile(System.Reflection.Assembly.GetEntryAssembly().Location, "小说下载器.exe");
+                            AddChecked(zip, System.Reflection.Assembly.GetEntryAssembly().Location, "小说下载器.exe", hashes);
                             foreach (var p in new[]
                             {
                                 "LICENSE",
@@ -161,12 +176,24 @@ static class Portable
 
                             foreach (var j in jobs)
                                 if (Local(j.FileName) && j.FileName.EndsWith(".txt", StringComparison.OrdinalIgnoreCase))
-                                    add(j.FileName);
+                                {
+                                    if (File.Exists(j.FileName))
+                                        add(j.FileName);
+                                    else
+                                        skipped.Add(j.Book.Title);
+                                }
+                                else if (!String.IsNullOrEmpty(j.FileName))
+                                    skipped.Add(j.Book.Title);
                         }
+
+                        Manifest(zip, hashes, jobs.Count, mode, skipped);
                     }
             }
 
+            if (mode != 0)
+                Verify(tmp, null);
             File.Move(tmp, destination);
+            return skipped.Count == 0 ? "" : "未包含缺失或外部 TXT 共 " + skipped.Count + " 本\r\n" + String.Join("、", skipped);
         }
         finally
         {

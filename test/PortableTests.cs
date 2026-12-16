@@ -55,6 +55,54 @@ partial class Tests
             Portable.Backup("resume.zip", jobs, 1);
             using (var z = ZipFile.OpenRead("resume.zip"))
                 Check(z.GetEntry("data/books.json") != null && z.GetEntry("小说下载器.exe") == null, "resume only");
+            Check(Window.Eligible(j), "batch eligible");
+            j.SkipUpdates = true;
+            Check(!Window.Eligible(j), "batch skips opted out books");
+            j.SkipUpdates = false;
+            j.Naming = 1;
+            j.Book.Author = "甲/乙";
+            Check(Store.ExportTitle(j).Contains("甲_乙") && Store.Category(j.Book, 1) == "甲_乙", "custom naming and category");
+            j.Naming = 0;
+            File.Move(j.FileName, "missing.txt");
+            Check(Portable.Backup("partial.zip", jobs, 2).Contains(j.Book.Title), "missing TXT reported without losing archive");
+            File.Move("missing.txt", j.FileName);
+            Portable.Verify("partial.zip", "partial");
+            Check(File.Exists("partial/data/books.json"), "restore to new folder");
+            try
+            {
+                Portable.Verify("partial.zip", "partial");
+                throw new Exception("restore overwrite");
+            }
+            catch (IOException)
+            {
+            }
+
+            using (var z = ZipFile.Open("partial.zip", ZipArchiveMode.Update))
+            {
+                z.GetEntry("data/books.json").Delete();
+                using (var w = new StreamWriter(z.CreateEntry("data/books.json").Open()))
+                    w.Write("[]");
+            }
+
+            try
+            {
+                Portable.Verify("partial.zip", null);
+                throw new Exception("accepted damaged zip");
+            }
+            catch (InvalidDataException)
+            {
+                Check(true, "damaged backup rejected");
+            }
+
+            Check(Store.Compact(j) == 1 && j.Missing().Length == 0, "read archived chapter");
+            j.Book.Chapters.Add(new ChapterInfo { Id = "2", Title = "2" });
+            j.Plan(j.Book, true);
+            Store.Put(j, "2", "新章节内容");
+            j.Done = 2;
+            Store.Export(j);
+            Check(File.ReadAllText(j.FileName).Contains("测试正文") && File.ReadAllText(j.FileName).Contains("新章节内容"), "export archived and loose chapters together");
+            Check(Store.Compact(j) == 1 && j.Missing().Length == 0, "merge incremental chapters");
+            Store.Save(jobs);
             Portable.Backup("move.zip", jobs, 2);
             ZipFile.ExtractToDirectory("move.zip", "../restore");
             Directory.SetCurrentDirectory("../restore");
@@ -74,7 +122,10 @@ partial class Tests
             Check(moved.Missing().Length == 0, "edited TXT prevents cleanup");
             File.WriteAllBytes(moved.FileName, txt);
             Portable.ClearBook(moved);
-            Check(moved.Missing().Length == 1 && File.Exists(moved.FileName), "explicit cleanup keeps TXT");
+            Check(moved.Missing().Length == 2 && File.Exists(moved.FileName), "explicit cleanup keeps TXT");
+            moved.Done = 2;
+            Store.RecoverCleanup(moved);
+            Check(moved.Done == 0, "reconcile interrupted cleanup");
             Directory.CreateDirectory("data/tmp");
             var tmp = "data/tmp/tb_" + Guid.NewGuid().ToString("N") + ".html";
             File.WriteAllText(tmp, "");

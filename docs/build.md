@@ -19,3 +19,7 @@ For both editions, put the [pinned upstream Windows binary](https://github.com/z
 ## v2.2.0 验证范围 · Coverage
 
 Windows x64 local build, offline and corruption recovery checks, two-chapter online samples for both sources, synthetic backup restoration and both launch tests. Separate hardware, clean OS images, USB file systems, full disks, sudden power loss and long downloads remain unverified.
+
+## v2.3.0
+
+Local checks included a synthetic 5,000-chapter archive, byte-identical TXT export, backup restoration, missing TXT handling, tamper detection, mixed batch results, and two public-domain chapter samples per source. Physical USB media, power loss and full disks remain untested.

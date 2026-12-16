@@ -15,6 +15,16 @@
 
 ![Lite 版书架，使用示例数据 / Lite bookshelf with sample entries](https://raw.githubusercontent.com/George01230123/novel-downloader/main/docs/shelf.png)
 
+## 这次更新了什么？
+
+在书架按 **F5** 批量检查，**Esc** 停止。勾选“仅有更新”只影响列表显示，“下载全部新增”会处理整个书架里查到更新的书。右键可跳过某本书，或重新关联内容没改过的 TXT。
+
+新任务可以自选命名方式和分类目录。搜索框支持一次粘贴最多 20 条书籍链接，每行一条。按 **Ctrl + F** 聚焦搜索或筛选。右上角可以选深色模式。
+
+拷贝大书库前，可以选中已完成的书，点 **存储与迁移 → 归档选中书**。校验通过后，章节散文件会合并为一个 ZIP，摘要另存。新章节可以继续下载。旧版读不了新归档，请保留原始备份。
+
+新版迁移和续传 ZIP 会逐项校验。用“恢复到新目录”选择自己可信的备份，确认后会在指定位置新建文件夹。缺失或外部 TXT 会列出。旧 ZIP 请手动解压。跨版本升级请在新目录使用旧数据副本，别用旧迁移包覆盖新程序。
+
 ## 第一次用
 
 1. 在 Releases 的 Assets 里选带 Windows-x64 的 ZIP，完整解压到能写入的目录。双击 `小说下载器.exe`。
@@ -54,6 +64,10 @@ I wanted to save a few chapters as plain text and pick up where I left off on an
 1. Extract the entire Windows x64 ZIP to a writable folder and open `小说下载器.exe`. Windows 10 1903+ or 11 x64 with .NET Framework 4.8 is required. No developer tools are needed. The builds are unsigned.
 2. Choose a source, search by title or paste a supported book link. Double-click a result to see its chapters. Choose a range with **指定范围**, then click **加入下载**. Look in `下载` for a UTF-8 TXT file.
 3. To pause, click **停止并保留** and wait for the task to stop. Resume with **继续 / 重试**. On the bookshelf, **检查更新** checks the chapter list and **下载新增** fetches new chapters.
+
+Press **F5** on the shelf to check all eligible books and **Esc** to stop. The update filter only affects the list. **下载全部新增** queues all detected updates. Right-click a book to skip it or reconnect an unchanged TXT. You can also choose a filename pattern, folder grouping and dark mode.
+
+To reduce file count, select a finished book and use **存储与迁移 → 归档选中书**. Keep your old backup since older builds cannot read archived chapters. **恢复到新目录** verifies v2.3 backup files and restores them into a new folder. Only open backups you trust. Extract older ZIPs manually.
 
 **Moving to another PC?** Close the app and copy the folder, including `data`. Copy external files separately. Under **我的书架 → 存储与迁移**, choose **便携迁移包** for a ZIP with the app, resume data and current in-folder TXT files tracked by the shelf. Extract into an empty folder. Older copies and removed books are excluded.
 

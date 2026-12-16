@@ -5,7 +5,7 @@ $exeSource=Join-Path $package '小说下载器.exe'
 $coreSource=Join-Path $package 'fanqie-core'
 if(-not (Test-Path -LiteralPath $exeSource -PathType Leaf)){throw "Missing app executable: $exeSource"}
 
-$runs=Join-Path $PSScriptRoot 'runs\v2.2.0'
+$runs=Join-Path $PSScriptRoot 'runs\v2.3.0'
 [void][IO.Directory]::CreateDirectory($runs)
 $run=Join-Path $runs ('portable-smoke-'+[guid]::NewGuid().ToString('N')+' 中文路径')
 New-Item -ItemType Directory -Path $run | Out-Null
@@ -43,7 +43,7 @@ for($i=0;$i -lt 750;$i++){
  Start-Sleep -Milliseconds 20
 }
 if(-not $ready){[void][SmokeWindow]::Title($proc.Id,$true);throw "Main window did not appear within 15 seconds; test folder: $run"}
-if([SmokeWindow]::Title($proc.Id,$false) -notmatch '2\.2\.0 (Lite|Portable)'){[void][SmokeWindow]::Title($proc.Id,$true);throw "Unexpected app title: $([SmokeWindow]::Title($proc.Id,$false))"}
+if([SmokeWindow]::Title($proc.Id,$false) -notmatch '2\.3\.0 (Lite|Portable)'){[void][SmokeWindow]::Title($proc.Id,$true);throw "Unexpected app title: $([SmokeWindow]::Title($proc.Id,$false))"}
 $title=[SmokeWindow]::Title($proc.Id,$false)
 $startup=$watch.ElapsedMilliseconds
 Start-Sleep -Milliseconds 750
@@ -58,6 +58,7 @@ if($state -ne '[]'){throw "Expected clean initial bookshelf, got: $state"}
 Write-Output "PASS launch from Chinese/space path: $title"
 Write-Output "PASS isolated writable data folder: $stateFile"
 Write-Output "Kept smoke-test copy for inspection: $run"
+
 
 
 

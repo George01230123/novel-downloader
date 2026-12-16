@@ -9,7 +9,7 @@ using System.Threading;
 using TomatoBiquga;
 
 [assembly: System.Reflection.AssemblyTitle("小说下载器 · 轻便版")]
-[assembly: System.Reflection.AssemblyVersion("2.2.0.0")]
+[assembly: System.Reflection.AssemblyVersion("2.3.0.0")]
 static class Program
 {
     [STAThread]
@@ -47,6 +47,7 @@ static class Program
 
 class Grid : ListView
 {
+    public static Color Alternate = Color.FromArgb(246, 249, 250);
     public Grid(string columns, int[] widths)
     {
         DoubleBuffered = true;
@@ -85,7 +86,7 @@ class Grid : ListView
             ToolTipText = String.Join("  ·  ", cells)
         };
         if (Items.Count % 2 == 1)
-            row.BackColor = Color.FromArgb(246, 249, 250);
+            row.BackColor = Alternate;
         Items.Add(row);
     }
 }
@@ -245,7 +246,8 @@ partial class Window : Form
 
     public Window()
     {
-        Text = "小说下载器   /   2.2.0 " + (Portable.HasCore ? "Portable" : "Lite");
+        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        Text = "小说下载器   /   2.3.0 " + (Portable.HasCore ? "Portable" : "Lite");
         Font = new Font("Microsoft YaHei UI", 10);
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96, 96);
@@ -258,13 +260,25 @@ partial class Window : Form
         foreach (var j in jobs)
             if (j.State == "等待中" || j.State.Contains("下载中") || j.State == "正在导出" || j.State == "校验缓存" || j.State == "读取目录" || j.State == "停止中")
                 j.State = "已停止 · 可继续";
-        var brand = LabelOf("小说下载器", 165);
+        var brand = LabelOf("小说下载器", 144);
         brand.Font = new Font(Font.FontFamily, 15, FontStyle.Bold);
         nav[0] = Btn("搜索下载", 114, () => ShowPage(0));
         nav[1] = Btn("下载任务", 130, () => ShowPage(1));
         nav[2] = Btn("我的书架", 120, () => ShowPage(2));
+        Preferences();
         foreach (var job in jobs)
+        {
             Portable.Normalize(job);
+            Store.RecoverCleanup(job);
+        }
+
+        if (jobs.Any(job => job.State == "清理中断 · 已核对缓存"))
+        {
+            Store.Save(jobs);
+            foreach (var recovered in jobs.Where(job => job.State == "清理中断 · 已核对缓存" && !job.Legacy && job.Target != null && Portable.Local(Store.ChapterFolder(job)) && File.Exists(Path.Combine(Store.ChapterFolder(job), "cleanup.pending"))))
+                File.Delete(Path.Combine(Store.ChapterFolder(recovered), "cleanup.pending"));
+        }
+
         if (!Portable.HasCore)
         {
             source.Items.RemoveAt(1);
@@ -325,9 +339,9 @@ partial class Window : Form
             Summary();
         };
         var intro = LabelOf(!Portable.HasCore ? "Lite 版支持笔尖中文。需要番茄小说时，请使用 Portable 完整包。" : "输入书名、番茄书籍 ID 或书籍链接。按住 Ctrl / Shift 可多选，双击查看目录。", 840);
-        pages[0] = Stack(Row(query, source, search, Btn("查看目录", 106, Catalog)), intro, results, Row(count, range, start, LabelOf("至", 32), end, Btn("加入下载", 130, Enqueue, true)), Row(LabelOf("保存到", 68), folderText, Btn("更改目录", 110, PickFolder), Btn("打开目录", 110, () => OpenFolder(folder))));
+        pages[0] = Stack(Row(query, source, search, Btn("查看目录", 106, Catalog)), intro, results, Row(LabelOf("新任务命名", 105), naming, LabelOf("分类目录", 96), grouping, Btn("检查程序更新", 140, () => System.Diagnostics.Process.Start("https://github.com/George01230123/novel-downloader/releases/latest"))), Row(count, range, start, LabelOf("至", 32), end, Btn("加入下载", 130, Enqueue, true)), Row(LabelOf("保存到", 68), folderText, Btn("更改目录", 110, PickFolder), Btn("打开目录", 110, () => OpenFolder(folder))));
         pages[1] = Stack(Row(Btn("继续 / 重试", 124, () => Resume(tasks), true), Btn("停止并保留", 122, Stop), Btn("打开文件", 110, () => Open(tasks)), Btn("清理已完成", 126, ClearFinished), Btn("校验缓存", 110, Audit), Btn("打开日志", 104, OpenLogs)), tasks, Row(LabelOf("双击查看详情和重复位置。继续 / 重试可校验并修复缓存；清理不删除书架和文件。", 815)));
-        pages[2] = Stack(Row(filter, Btn("检查更新", 103, CheckUpdates), Btn("下载新增", 103, () => Expand(false), true), Btn("补齐全书", 103, () => Expand(true)), Btn("导入旧书架", 120, Import)), shelf, Row(Btn("打开文件", 105, () => Open(shelf)), Btn("打开目录", 105, () =>
+        pages[2] = Stack(Row(filter, Btn("检查更新", 103, CheckUpdates), Btn("下载新增", 103, () => Expand(false), true), Btn("补齐全书", 103, () => Expand(true)), Btn("导入旧书架", 120, Import)), Row(Btn("全部检查", 115, Batch), Btn("下载全部新增", 140, QueueNew, true), onlyNew, order, LabelOf("右键书名可跳过追更或关联 TXT", 310)), shelf, Row(Btn("打开文件", 105, () => Open(shelf)), Btn("打开目录", 105, () =>
         {
             var j = shelf.Pick<Job>();
             if (j != null)
@@ -349,7 +363,8 @@ partial class Window : Form
         };
         foreach (var p in pages)
             stage.Controls.Add(p);
-        Controls.Add(Stack(Row(brand, nav[0], nav[1], nav[2], LabelOf("    笔尖并发", 100), speed), stage, info));
+        Controls.Add(Stack(Row(brand, nav[0], nav[1], nav[2], LabelOf("  笔尖并发", 84), speed, theme), stage, info));
+        Appearance();
         var timer = new System.Windows.Forms.Timer
         {
             Interval = 450
@@ -562,7 +577,19 @@ partial class Window
             try
             {
                 Sources.Init();
-                var found = Sources.Search(term, src);
+                var parts = term.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length > 1 && (parts.Length > 20 || parts.Any(t => Sources.Link(t.Trim()) == null)))
+                    throw new InvalidDataException("批量粘贴请每行一个有效链接，最多 20 条。");
+                var found = new List<BookInfo>();
+                foreach (var part in parts.Distinct())
+                {
+                    if (closing)
+                        break;
+                    if (found.Count > 0)
+                        Thread.Sleep(600);
+                    found.AddRange(Sources.Search(part.Trim(), src));
+                }
+
                 BeginInvoke(new Action(() =>
                 {
                     foreach (var raw in found)
@@ -668,7 +695,9 @@ partial class Window
                 continue;
             var job = existing ?? new Job();
             job.Book = b;
+            job.Naming = naming.SelectedIndex;
             job.Folder = PortableFolder(folder);
+            job.GroupBy = grouping.SelectedIndex;
             job.State = "等待中";
             job.From = (int)start.Value;
             job.To = range.Checked ? (int)end.Value : 0;
@@ -712,7 +741,7 @@ partial class Window
 
     void StartNext()
     {
-        if (active != null || closing)
+        if (active != null || closing || batching)
             return;
         var j = jobs.FirstOrDefault(x => x.State == "等待中");
         if (j == null)
@@ -727,8 +756,31 @@ partial class Window
             return;
         }
 
+        if (j.GroupBy != 0)
+        {
+            try
+            {
+                Store.EnsureFolder(j.Folder);
+                var sub = Path.Combine(j.Folder, Store.Category(j.Book, j.GroupBy));
+                if (Portable.Local(j.Folder) && !Portable.Local(sub))
+                    throw new IOException("分类目录指向外部链接");
+                Directory.CreateDirectory(sub);
+                j.Folder = PortableFolder(sub);
+                j.GroupBy = 0;
+            }
+            catch (Exception ex)
+            {
+                j.State = "目录创建失败 · " + ex.Message;
+                Save();
+                RefreshLists();
+                BeginInvoke(new Action(StartNext));
+                return;
+            }
+        }
+
         j.Hidden = false;
         active = j;
+        j.NewCount = 0;
         j.Stop = false;
         j.StartedTicks = 0;
         Runner.Workers = 2 + 2 * speed.SelectedIndex;
@@ -805,6 +857,8 @@ partial class Window
             return j.State;
         double seconds = (System.Diagnostics.Stopwatch.GetTimestamp() - start) / (double)System.Diagnostics.Stopwatch.Frequency;
         string speed = seconds >= 1 && done > j.InitialDone ? String.Format(" · {0:0.0} 章/分", (done - j.InitialDone) * 60 / seconds) : "";
+        if (seconds >= 3 && done > j.InitialDone && done < j.Target.Length)
+            speed += String.Format(" · 约 {0:0} 秒", Math.Ceiling((j.Target.Length - done) * seconds / (done - j.InitialDone)));
         return String.Format("{0} / {1} 章 · {2}%", done, j.Target.Length, 100L * done / j.Target.Length) + speed + " · " + j.State;
     }
 
@@ -1073,6 +1127,12 @@ partial class Window
                 {
                     if (!jobs.Contains(j) || j == active || snapshot != j.Snapshot || closing)
                         return;
+                    j.NewCount = added;
+                    j.LastCheck = DateTime.UtcNow.Ticks;
+                    RefreshLists();
+                    foreach (ListViewItem row in shelf.Items)
+                        if (row.Tag == j)
+                            row.Selected = true;
                     checkedJob = j;
                     checkedBook = fresh;
                     checkedAt = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -1151,9 +1211,15 @@ partial class Window
         tasks.EndUpdate();
         shelf.BeginUpdate();
         shelf.Items.Clear();
-        foreach (var j in jobs.Where(x => x.Book != null && (filter.TextLength == 0 || x.Book.Title.IndexOf(filter.Text, StringComparison.OrdinalIgnoreCase) >= 0 || (x.Book.Author ?? "").IndexOf(filter.Text, StringComparison.OrdinalIgnoreCase) >= 0)))
+        foreach (var j in Sorted().Where(x => x.Book != null && (filter.TextLength == 0 || x.Book.Title.IndexOf(filter.Text, StringComparison.OrdinalIgnoreCase) >= 0 || (x.Book.Author ?? "").IndexOf(filter.Text, StringComparison.OrdinalIgnoreCase) >= 0)))
         {
             string status = j.Legacy ? "旧记录 · 范围未知" : j.State;
+            if (j.SkipUpdates)
+                status = "跳过追更 · " + status;
+            if (j.NewCount > 0)
+                status = "新增 " + j.NewCount + " 章 · " + status;
+            if (j.NewCount < 0)
+                status = "检查失败 · " + status;
             shelf.Add(j, j.Book.Title, j.Book.Author, Sources.Name(j.Book), j.Total + " 章", status);
         }
 

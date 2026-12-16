@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System;
 using System.IO;
 using System.Linq;
@@ -48,7 +49,7 @@ static partial class Store
         return t != "请登录后阅读" && t != "本章需要付费阅读" && t != "章节加载失败" && t != "访问过于频繁，请稍后再试";
     }
 
-    static string ReadChecked(Job j, string dir, string id, Dictionary<string, string> index)
+    static string ReadChecked(Job j, string dir, string id, Dictionary<string, string> index, ZipArchive pack)
     {
         var key = Hash(id);
         string expected;
@@ -56,11 +57,18 @@ static partial class Store
             return null;
         try
         {
-            var bytes = File.ReadAllBytes(Path.Combine(dir, key + ".txt"));
+            var file = Path.Combine(dir, key + ".txt");
+            var bytes = File.Exists(file) ? File.ReadAllBytes(file) : Bytes(pack == null ? null : pack.GetEntry(key + ".txt"));
+            if (bytes == null)
+                return null;
             if (DigestBytes(bytes) != expected)
                 return null;
             var text = PlainText(j, strictUtf8.GetString(bytes));
             return Usable(text) ? text : null;
+        }
+        catch (InvalidDataException)
+        {
+            return null;
         }
         catch (FileNotFoundException)
         {
@@ -172,28 +180,29 @@ static partial class Store
         var positions = audit ? j.Book.Chapters.Select((c, i) => new { c.Id, Number = i + 1 }).ToDictionary(x => x.Id, x => x.Number) : null;
         string prev = null;
         int prevNo = 0;
-        foreach (var id in j.Target)
-        {
-            if (j.Stop)
-                throw new OperationCanceledException();
-            var text = ReadChecked(j, dir, id, index);
-            if (text == null)
+        using (var pack = OpenPack(dir))
+            foreach (var id in j.Target)
             {
-                gaps.Add(id);
-                prev = null;
-                continue;
-            }
+                if (j.Stop)
+                    throw new OperationCanceledException();
+                var text = ReadChecked(j, dir, id, index, pack);
+                if (text == null)
+                {
+                    gaps.Add(id);
+                    prev = null;
+                    continue;
+                }
 
-            if (audit)
-            {
-                text = text.Trim();
-                int no = positions[id];
-                if (prev == text)
-                    repeated.Add(prevNo + "/" + no);
-                prev = text;
-                prevNo = no;
+                if (audit)
+                {
+                    text = text.Trim();
+                    int no = positions[id];
+                    if (prev == text)
+                        repeated.Add(prevNo + "/" + no);
+                    prev = text;
+                    prevNo = no;
+                }
             }
-        }
 
         return gaps.ToArray();
     }
@@ -201,7 +210,8 @@ static partial class Store
     public static bool Has(Job j, string id)
     {
         var dir = ChapterFolder(j);
-        return ReadChecked(j, dir, id, Index(dir)) != null;
+        using (var pack = OpenPack(dir))
+            return ReadChecked(j, dir, id, Index(dir), pack) != null;
     }
 
     public static bool Put(Job j, string id, string text)

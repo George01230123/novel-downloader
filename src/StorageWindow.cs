@@ -22,7 +22,7 @@ partial class Window
         using (var dialog = new Form
         {
             Text = "存储与迁移",
-            ClientSize = new Size(580, 420),
+            ClientSize = new Size(610, 505),
             Font = Font,
             StartPosition = FormStartPosition.CenterParent,
             FormBorderStyle = FormBorderStyle.FixedDialog,
@@ -115,8 +115,8 @@ partial class Window
                     run(() =>
                     {
                         Sources.Close();
-                        Portable.Backup(path, jobs, mode);
-                        return "已保存到 " + path + "\r\n备份包含私人信息，请妥善保管。";
+                        var skipped = Portable.Backup(path, jobs, mode);
+                        return "已保存到 " + path + "\r\n备份包含私人信息，请妥善保管。\r\n" + skipped;
                     });
                 }
             };
@@ -135,10 +135,75 @@ partial class Window
                     {
                         Portable.ClearBook(selected);
                         Store.Save(jobs);
+                        File.Delete(Path.Combine(Store.ChapterFolder(selected), "cleanup.pending"));
                         return "已清理本次范围的章节缓存，原 TXT 已保留。";
                     });
             };
-            dialog.Controls.Add(Stack(summary, LabelOf("迁移包包含当前程序、续传数据和书架登记的内部 TXT。外部文件请另存。", 570), Row(Btn("仅书架", 110, () => backup(0)), Btn("续传备份", 120, () => backup(1)), Btn("便携迁移包", 140, () => backup(2), true), Btn("复制诊断", 110, () => Clipboard.SetText(diagnostics))), Row(Btn("刷新", 85, report), Btn("打开数据目录", 138, () => OpenFolder("data")), Btn("清理旧临时文件", 150, () => run(() => "已清理 " + Portable.Clean() + " 个超过一天的网络临时文件。")), Btn("清理选中书缓存", 155, clear))));
+            Action<bool> restore = extract =>
+            {
+                if (running)
+                    return;
+                using (var d = new OpenFileDialog
+                {
+                    Filter = "ZIP|*.zip",
+                    RestoreDirectory = true
+                })
+                {
+                    if (d.ShowDialog(dialog) != DialogResult.OK)
+                        return;
+                    var file = d.FileName;
+                    run(() =>
+                    {
+                        var result = Portable.Verify(file, null);
+                        if (!extract)
+                            return result;
+                        string target = null;
+                        dialog.Invoke(new Action(() =>
+                        {
+                            if (MessageBox.Show(dialog, result + "\n仅恢复自己创建的可信备份。继续选择位置？", "恢复到新文件夹", MessageBoxButtons.YesNo) != DialogResult.Yes)
+                                return;
+                            using (var picker = new FolderBrowserDialog
+                            {
+                                Description = "选择父目录，将自动新建恢复文件夹"
+                            })
+                                if (picker.ShowDialog(dialog) == DialogResult.OK)
+                                    target = Path.Combine(picker.SelectedPath, "小说恢复-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"));
+                        }));
+                        if (target == null)
+                            return "已取消恢复";
+                        return Portable.Verify(file, target) + "\r\n已恢复至 " + target;
+                    });
+                }
+            };
+            dialog.Controls.Add(Stack(summary, Row(Btn("归档选中书", 130, () =>
+            {
+                if (selected == null)
+                {
+                    Warn("请先在书架选择一本已完成的书。");
+                    return;
+                }
+
+                run(() => "已合并 " + Store.Compact(selected) + " 个章节文件。");
+            }), Btn("校验备份", 110, () => restore(false)), Btn("恢复到新目录", 140, () => restore(true)), Btn("便携自检", 115, () => run(() =>
+            {
+                var lines = new System.Collections.Generic.List<string>();
+                foreach (var j in jobs)
+                {
+                    if (!Portable.Local(j.Folder))
+                        lines.Add("外部目录 · " + j.Book.Title);
+                    if (!String.IsNullOrEmpty(j.FileName) && !File.Exists(j.FileName))
+                        lines.Add("TXT 缺失 · " + j.Book.Title);
+                    if (!j.Legacy && j.Target != null)
+                    {
+                        var gaps = j.Missing();
+                        if (gaps.Length > 0)
+                            lines.Add(j.Book.Title + " · 缺失或异常 " + gaps.Length + " 章");
+                    }
+                }
+
+                return "已检查 " + jobs.Count + " 本 · " + lines.Count + " 项提示\r\n" + String.Join("\r\n", lines);
+            }))), LabelOf("迁移包包含当前程序、续传数据和书架登记的内部 TXT。外部文件请另存。", 570), Row(Btn("仅书架", 110, () => backup(0)), Btn("续传备份", 120, () => backup(1)), Btn("便携迁移包", 140, () => backup(2), true), Btn("复制诊断", 110, () => Clipboard.SetText(diagnostics))), Row(Btn("刷新", 85, report), Btn("打开数据目录", 138, () => OpenFolder("data")), Btn("清理旧临时文件", 150, () => run(() => "已清理 " + Portable.Clean() + " 个超过一天的网络临时文件。")), Btn("清理选中书缓存", 155, clear))));
+            Colors(dialog, Ink.R > 150);
             dialog.Shown += delegate
             {
                 report();
