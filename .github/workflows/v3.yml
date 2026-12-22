@@ -1,0 +1,28 @@
+﻿name: v3 portable source build and offline tests
+on:
+  push:
+    paths: ['versions/v3.0/**', '.github/workflows/v3.yml']
+  pull_request:
+    paths: ['versions/v3.0/**', '.github/workflows/v3.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: versions/v3.0
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and verify isolated offline tests
+        shell: pwsh
+        run: |
+          ./build.cmd
+          if ($LASTEXITCODE) { throw 'Application build failed' }
+          ./build.cmd test
+          if ($LASTEXITCODE) { throw 'Test build failed' }
+          ./test/Tests.exe
+          if ($LASTEXITCODE) { throw 'Offline tests failed' }
+          ./test/Tests.exe invalid-shelf
+          if ($LASTEXITCODE) { throw 'Recovery tests failed' }

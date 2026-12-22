@@ -1,5 +1,7 @@
 # 小说下载器 · Novel Downloader
 
+> **v3.0 独立便携版本已归档：** 下载见 [v3.0.0 Release](https://github.com/George01230123/novel-downloader/releases/tag/v3.0.0)，源码见 [versions/v3.0](versions/v3.0)。保留原验收构建，“稳定候选版”为其原始窗口/文件名。根目录继续保留 v2.3 开发线；两者功能和缓存格式不同，请使用独立目录，不覆盖旧书架或 v2.3 压缩归档。以下根目录说明仍针对 v2.3。
+
 我想要的下载器很简单。搜到书，挑几章，存成一个能直接打开的 TXT。换电脑时，把文件夹一起拷走，没下完的书还能接着下。
 
 [下载 Windows 版](https://github.com/George01230123/novel-downloader/releases/latest) · [English](#english) · [反馈问题](https://github.com/George01230123/novel-downloader/issues)
